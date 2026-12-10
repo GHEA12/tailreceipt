@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TailReceipt: autonomous risk screener for long-tail Solana tokens</title>
+<meta name="description" content="Paste a Solana mint. TailReceipt reads its onchain footprint through CoinGecko, runs five checks, and calls CLEAR, CAUTION, or REJECT with a signed receipt for every verdict.">
+<style>
+  :root { --bg:#0b1020; --panel:#121a33; --panel2:#0f1730; --line:#22305c; --text:#eef2ff; --muted:#9fb0d8; --accent:#7ee787; --amber:#f5c451; --red:#ff7b72; --blue:#6ea8fe; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1060px; margin:0 auto; padding:0 20px 72px; }
+  header.top { display:flex; justify-content:space-between; align-items:center; padding:22px 0; }
+  .brand { font-weight:800; letter-spacing:.14em; } .brand span { color:var(--accent); }
+  .top a { color:var(--muted); text-decoration:none; font-size:14px; }
+  h1 { font-size:clamp(34px,6vw,58px); line-height:1.08; margin:38px 0 14px; max-width:16ch; }
+  h1 .hl { color:var(--accent); }
+  .lede { color:var(--muted); font-size:19px; max-width:62ch; margin:0 0 26px; }
+  .status { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 34px; }
+  .status div { border:1px solid var(--line); background:var(--panel2); border-radius:999px; padding:7px 14px; font-size:13.5px; color:var(--muted); }
+  .status b { color:var(--text); letter-spacing:.06em; font-size:12px; margin-right:7px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); margin-right:7px; }
+  .dot.amber { background:var(--amber); }
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin:0 0 44px; }
+  .step { border-top:2px solid var(--line); padding-top:14px; }
+  .step .n { color:var(--blue); font-weight:700; font-size:13px; letter-spacing:.12em; }
+  .step h2 { font-size:19px; margin:6px 0; } .step p { color:var(--muted); margin:0; font-size:15px; }
+  h2.section { font-size:26px; margin:8px 0 6px; }
+  .section-note { color:var(--muted); margin:0 0 22px; max-width:68ch; }
+  .receipt { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px; margin:0 0 18px; }
+  .receipt header { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
+  .receipt h3 { margin:0; font-size:21px; } .sym { color:var(--muted); font-size:15px; font-weight:600; }
+  .mint { color:var(--muted); font-size:12.5px; word-break:break-all; margin:4px 0 0; font-family:ui-monospace,Menlo,Consolas,monospace; }
+  .verdict { text-align:right; font-weight:800; letter-spacing:.08em; font-size:19px; }
+  .verdict span { display:block; color:var(--muted); font-size:13px; font-weight:600; letter-spacing:0; }
+  .verdict.clear { color:var(--accent); } .verdict.caution { color:var(--amber); } .verdict.reject { color:var(--red); }
+  .prov { color:var(--muted); font-size:13px; letter-spacing:.04em; text-transform:uppercase; margin:14px 0 6px; }
+  .check { display:flex; gap:12px; padding:11px 0; border-top:1px solid var(--line); }
+  .check p { margin:2px 0 0; color:var(--muted); font-size:15px; }
+  .chip { flex:0 0 auto; height:fit-content; font-size:11px; font-weight:800; letter-spacing:.08em; padding:3px 8px; border-radius:6px; border:1px solid var(--line); }
+  .chip.pass { color:var(--accent); } .chip.warn { color:var(--amber); } .chip.fail { color:var(--red); }
+  .receipt footer { display:flex; flex-wrap:wrap; gap:8px 22px; border-top:1px solid var(--line); padding-top:13px; margin-top:4px; font-size:14px; color:var(--muted); }
+  .receipt footer a { color:var(--blue); }
+  code { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; }
+  .run { background:var(--panel2); border:1px solid var(--line); border-radius:16px; padding:22px; margin:34px 0 0; }
+  .run pre { background:#070c1a; border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; font-size:14px; }
+  .run p { color:var(--muted); }
+  footer.page { margin-top:48px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:14px; display:flex; flex-wrap:wrap; gap:8px 26px; justify-content:space-between; }
+  footer.page a { color:var(--blue); }
+  @media (max-width:760px) { .steps { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">TAIL<span>RECEIPT</span></div>
+    <a href="https://github.com/GHEA12/tailreceipt">GitHub repo</a>
+  </header>
+
+  <h1>52,000 holders. <span class="hl">Still REJECT.</span></h1>
+  <p class="lede">TailReceipt is an autonomous risk screener for long-tail Solana tokens. Paste a mint address and the agent reads the token's onchain footprint through CoinGecko, runs five checks, and calls CLEAR, CAUTION, or REJECT in under a minute, with a signed receipt for every verdict.</p>
+
+  <div class="status">
+    <div><span class="dot"></span><b>AGENT</b> Screening live from the repo</div>
+    <div><span class="dot"></span><b>RECEIPTS</b> Hash-chained and signed</div>
+    <div><span class="dot amber"></span><b>THIS PAGE</b> Recorded screenings, labelled with dates</div>
+  </div>
+
+  <section class="steps">
+    <div class="step"><div class="n">01</div><h2>Paste a mint</h2><p>Any Solana token, however obscure. The agent gathers CoinGecko onchain data on its own.</p></div>
+    <div class="step"><div class="n">02</div><h2>Five checks run</h2><p>Security, holder concentration, liquidity, price history, activity. Missing data is reported openly and caps the verdict at CAUTION.</p></div>
+    <div class="step"><div class="n">03</div><h2>Verdict, receipted</h2><p>Every verdict is signed into a hash-chained ledger, and a receipt hash can be anchored on Solana so it can be proven later.</p></div>
+  </section>
+
+  <h2 class="section">The catch, and the controls</h2>
+  <p class="section-note">Real screenings from the signed ledger. ZEREBRO looks established until the holder check runs: the top 10 non-LP holders control 70.4% of supply. The calmer tokens below show the same battery reading them honestly. Verdicts drift as data moves, so each card carries the date it was recorded.</p>
+
+  
+    <article class="receipt">
+      <header>
+        <div>
+          <h3>zerebro <span class="sym">ZEREBRO</span></h3>
+          <p class="mint">8x5VqbHA8D7NkD52uNuS5nnt3PwA8pLD34ymskeSo2Wn</p>
+        </div>
+        <div class="verdict reject">REJECT<span>30/100</span></div>
+      </header>
+      <p class="prov">Recorded live screening, 10 Dec 2026, CoinGecko onchain data. Receipt #18.</p>
+      
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Token security</strong><p>Mint authority is renounced. Freeze authority is renounced. Honeypot status is unknown to CoinGecko. Developer holding is 0%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip fail">FAIL</span>
+          <div><strong>Holder distribution</strong><p>The top 10 non-LP holders control 70.4% of the supply. 52290 holders.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Liquidity</strong><p>Total pool reserve is $2091642 across 20 pools. One pool holds 98% of the reserve.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Price history</strong><p>Worst drawdown in the window is 26%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Activity sanity</strong><p>5710 trades from 246 unique traders in the top pool in 24h.</p></div>
+        </div>
+      <footer>
+        <span>Receipt hash <code>d07ef5cb938048ca...</code></span>
+        <span class="dim">Signed into the hash-chained ledger</span>
+      </footer>
+    </article>
+
+    <article class="receipt">
+      <header>
+        <div>
+          <h3>Bonk <span class="sym">Bonk</span></h3>
+          <p class="mint">DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263</p>
+        </div>
+        <div class="verdict caution">CAUTION<span>70/100</span></div>
+      </header>
+      <p class="prov">Recorded live screening, 10 Dec 2026, CoinGecko onchain data. Receipt #19.</p>
+      
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Token security</strong><p>Mint authority is renounced. Freeze authority is renounced. Honeypot status is unknown to CoinGecko. Developer holding is 0%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Holder distribution</strong><p>The top 10 non-LP holders control 41.0% of the supply. 1015419 holders.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Liquidity</strong><p>Total pool reserve is $710773 across 20 pools.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Price history</strong><p>Worst drawdown in the window is 38%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Activity sanity</strong><p>2677 trades from 741 unique traders in the top pool in 24h.</p></div>
+        </div>
+      <footer>
+        <span>Receipt hash <code>9ba6f4af6dc24376...</code></span>
+        <span class="dim">Signed into the hash-chained ledger</span>
+      </footer>
+    </article>
+
+    <article class="receipt">
+      <header>
+        <div>
+          <h3>Wrapped SOL <span class="sym">SOL</span></h3>
+          <p class="mint">So11111111111111111111111111111111111111112</p>
+        </div>
+        <div class="verdict caution">CAUTION<span>70/100</span></div>
+      </header>
+      <p class="prov">Recorded live screening, 10 Dec 2026, CoinGecko onchain data. Receipt #13.</p>
+      
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Token security</strong><p>Mint authority is renounced. Freeze authority is renounced. Honeypot status is unknown to CoinGecko. Developer holding is 0%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Holder distribution</strong><p>The top 10 non-LP holders control 27.9% of the supply. 3914451 holders.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Liquidity</strong><p>Total pool reserve is $8160679089 across 20 pools.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Price history</strong><p>Worst drawdown in the window is 3%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Activity sanity</strong><p>146 trades from only 7 unique traders in 24h: wash-trade smell.</p></div>
+        </div>
+      <footer>
+        <span>Receipt hash <code>f95c4c01e56ae3e0...</code></span>
+        <span class="dim">Signed into the hash-chained ledger</span>
+      </footer>
+    </article>
+
+    <article class="receipt">
+      <header>
+        <div>
+          <h3>Jupiter <span class="sym">JUP</span></h3>
+          <p class="mint">JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN</p>
+        </div>
+        <div class="verdict caution">CAUTION<span>45/100</span></div>
+      </header>
+      <p class="prov">Recorded live screening, 10 Dec 2026, CoinGecko onchain data. Receipt #16.</p>
+      
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Token security</strong><p>Mint authority is renounced. Freeze authority is renounced. Honeypot status is unknown to CoinGecko. Developer holding is 0%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip fail">FAIL</span>
+          <div><strong>Holder distribution</strong><p>The top 10 non-LP holders control 64.7% of the supply. 824806 holders.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Liquidity</strong><p>Total pool reserve is $3106655 across 20 pools.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Price history</strong><p>Worst drawdown in the window is 27%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Activity sanity</strong><p>1227 trades from 211 unique traders in the top pool in 24h.</p></div>
+        </div>
+      <footer>
+        <span>Receipt hash <code>e1fe0c46a2c9de6c...</code></span>
+        <span class="dim">Signed into the hash-chained ledger</span>
+      </footer>
+    </article>
+
+    <article class="receipt">
+      <header>
+        <div>
+          <h3>dogwifhat <span class="sym">$WIF</span></h3>
+          <p class="mint">EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm</p>
+        </div>
+        <div class="verdict caution">CAUTION<span>55/100</span></div>
+      </header>
+      <p class="prov">Recorded live screening, 10 Dec 2026, CoinGecko onchain data. Receipt #17.</p>
+      
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Token security</strong><p>Mint authority is renounced. Freeze authority is renounced. Honeypot status is unknown to CoinGecko. Developer holding is 0%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Holder distribution</strong><p>The top 10 non-LP holders control 43.4% of the supply. 264951 holders.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Liquidity</strong><p>Total pool reserve is $3540121 across 20 pools. One pool holds 95% of the reserve.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Price history</strong><p>Worst drawdown in the window is 25%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Activity sanity</strong><p>2780 trades from 116 unique traders in the top pool in 24h.</p></div>
+        </div>
+      <footer>
+        <span>Receipt hash <code>4048f846eda2d35f...</code></span>
+        <span class="dim">Signed into the hash-chained ledger</span>
+      </footer>
+    </article>
+
+    <article class="receipt">
+      <header>
+        <div>
+          <h3>Wrapped SOL <span class="sym">SOL</span></h3>
+          <p class="mint">So11111111111111111111111111111111111111112</p>
+        </div>
+        <div class="verdict clear">CLEAR<span>85/100</span></div>
+      </header>
+      <p class="prov">Recorded live screening, 5 Dec 2026, CoinGecko onchain data. Receipt #1.</p>
+      
+        <div class="check">
+          <span class="chip warn">WARN</span>
+          <div><strong>Token security</strong><p>Mint authority is renounced. Freeze authority is renounced. Honeypot status is unknown to CoinGecko. Developer holding is 0%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Holder distribution</strong><p>The top 10 non-LP holders control 28.2% of the supply. 4353944 holders.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Liquidity</strong><p>Total pool reserve is $12183276711 across 20 pools.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Price history</strong><p>Worst drawdown in the window is 20%.</p></div>
+        </div>
+        <div class="check">
+          <span class="chip pass">PASS</span>
+          <div><strong>Activity sanity</strong><p>124 trades from 10 unique traders in the top pool in 24h.</p></div>
+        </div>
+      <footer>
+        <span>Receipt hash <code>9d5fa3cc4a987407...</code></span>
+        <a href="https://explorer.solana.com/tx/5YxPbq1m44huA3Ptgz8WwVruhcHUnqAF9K7XcHwsM3kPpUvyKwAv2Qh1aXMcduzg9vzkjVL1zVQPSQ9R4cqr6uCf?cluster=devnet" target="_blank" rel="noopener">Anchored on Solana devnet, open the Memo transaction</a>
+      </footer>
+    </article>
+
+  <section class="run">
+    <h2 class="section">Run it live</h2>
+    <p>This page is static on purpose: live screening needs a CoinGecko API key, and keys never ship in client-side code. Clone the repo, add your key, and screen any mint yourself.</p>
+    <pre>git clone https://github.com/GHEA12/tailreceipt
+cd tailreceipt
+npm install
+cp .env.example .env   # add your CoinGecko Pro API key
+node src/cli.js screen 8x5VqbHA8D7NkD52uNuS5nnt3PwA8pLD34ymskeSo2Wn
+npm run serve          # web demo on http://localhost:8341</pre>
+    <p>No key handy? <code>TAILRECEIPT_MODE=mock node src/cli.js screen clean</code> screens a built-in fixture offline.</p>
+  </section>
+
+  <footer class="page">
+    <span>Built for the Long Tail CoinGecko API Hackathon on Solana, AI Agents track. Data: CoinGecko.</span>
+    <span><a href="https://github.com/GHEA12/tailreceipt">github.com/GHEA12/tailreceipt</a></span>
+  </footer>
+</div>
+</body>
+</html>
