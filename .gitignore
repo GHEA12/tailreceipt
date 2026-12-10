@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Secrets — NEVER commit an API key or a keypair. A leaked key disqualifies
+# this entry (see ../RULES.md). The real CoinGecko key lives outside this
+# repo in ../hidden_files/ (mode 600) and is read at runtime.
+.env
+.env.*
+!.env.example
+*.key
+*keypair*.json
+*secret*.json
+agent-ed25519.json
+
+# Runtime data: the receipt ledger (receipts.jsonl + the anchors.json
+# sidecar) is append-only local state. Receipts get published through
+# the demo, not through git.
+ledger/
+
+# Scratch output
+out/
