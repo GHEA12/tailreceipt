@@ -1,0 +1,21 @@
+{
+  "dependencies": {
+    "@solana/web3.js": "^1.95.0"
+  },
+  "description": "TailReceipt: an autonomous risk screener for long-tail Solana tokens. It gathers CoinGecko onchain data, runs a check battery (security, holders, liquidity, OHLCV, activity), and issues a signed CLEAR / CAUTION / REJECT verdict receipted into a hash-chained ledger whose hashes are anchored on Solana devnet via Memo transactions. Long Tail: CoinGecko API Hackathon on Solana (Superteam Earn), AI Agents track.",
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "name": "tailreceipt",
+  "private": true,
+  "scripts": {
+    "anchor": "node src/cli.js anchor",
+    "screen": "node src/cli.js screen",
+    "test": "node --test test/*.test.js",
+    "verify": "node src/cli.js verify",
+    "serve": "node src/server.js"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
